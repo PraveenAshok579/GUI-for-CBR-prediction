@@ -289,31 +289,35 @@ with tab1:
         show_fig(base_layout(figC, 360))
         st.caption("Red markers lie outside the training range.")
 
-    # --- Figure D: local attribution (optional SHAP)
-    st.markdown("<div class='sect'>Local attribution for this prediction</div>", unsafe_allow_html=True)
+    # --- Figure D: local attribution (shown only when the optional package shap is installed)
     try:
         import shap
+    except ImportError:
+        shap = None
+    if shap is not None:
+        try:
+            @st.cache_resource
+            def explainer(_m):
+                return shap.TreeExplainer(_m)
 
-        @st.cache_resource
-        def explainer(_m):
-            return shap.TreeExplainer(_m)
-
-        est = B["model"].named_steps["model"]
-        Xi = B["model"].named_steps["imputer"].transform(X0)
-        sv = explainer(est).shap_values(Xi)[0]
-        base = float(np.ravel(explainer(est).expected_value)[0])
-        order = np.argsort(np.abs(sv))
-        names = [LABELS[key_of(F[i])][0] for i in order]
-        figD = go.Figure(go.Bar(x=sv[order], y=names, orientation="h",
-                                marker_color=[PRIMARY if v > 0 else "#B0413E" for v in sv[order]],
-                                text=[f"{v:+.1f}" for v in sv[order]], textposition="outside"))
-        figD.update_xaxes(title=f"SHAP contribution to predicted CBR (base value {base:.1f}%)", zeroline=True,
-                          zerolinecolor=INK)
-        show_fig(base_layout(figD, 330))
-        st.caption("Attributions describe associations learned by the model, not causal effects. Because PI = LL − PL, "
-                   "credit among LL, PL and PI is interchangeable; specific gravity acts largely as a soil-type proxy.")
-    except Exception:
-        st.info("Install the optional package shap (pip install shap) to show local attributions.")
+            est = B["model"].named_steps["model"]
+            Xi = B["model"].named_steps["imputer"].transform(X0)
+            sv = explainer(est).shap_values(Xi)[0]
+            base = float(np.ravel(explainer(est).expected_value)[0])
+            order = np.argsort(np.abs(sv))
+            names = [LABELS[key_of(F[i])][0] for i in order]
+            figD = go.Figure(go.Bar(x=sv[order], y=names, orientation="h",
+                                    marker_color=[PRIMARY if v > 0 else "#B0413E" for v in sv[order]],
+                                    text=[f"{v:+.1f}" for v in sv[order]], textposition="outside"))
+            figD.update_xaxes(title=f"SHAP contribution to predicted CBR (base value {base:.1f}%)", zeroline=True,
+                              zerolinecolor=INK)
+            st.markdown("<div class='sect'>Local attribution for this prediction</div>", unsafe_allow_html=True)
+            show_fig(base_layout(figD, 330))
+            st.caption("Attributions describe associations learned by the model, not causal effects. Because "
+                       "PI = LL − PL, credit among LL, PL and PI is interchangeable; specific gravity acts largely "
+                       "as a soil-type proxy.")
+        except Exception:
+            pass
 
     st.markdown("<div class='note'><b>Landfill use.</b> CBR describes bearing capacity only. Liner and cover "
                 "suitability also needs hydraulic conductivity, desiccation cracking, leachate compatibility and "
